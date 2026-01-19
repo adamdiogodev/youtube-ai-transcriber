@@ -1,0 +1,90 @@
+{
+  "Comment": "YouTube AI Transcriber & Insight Generator",
+  "StartAt": "ValidateUrl",
+  "States": {
+    "ValidateUrl": {
+      "Type": "Task",
+      "Resource": "${ValidateUrlLambdaArn}",
+      "ResultPath": "$.validation",
+      "Next": "IsValidUrl"
+    },
+    "IsValidUrl": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.validation.valid",
+          "BooleanEquals": true,
+          "Next": "DownloadAudio"
+        }
+      ],
+      "Default": "InvalidUrl"
+    },
+    "InvalidUrl": {
+      "Type": "Fail",
+      "Cause": "URL invalida"
+    },
+    "DownloadAudio": {
+      "Type": "Task",
+      "Resource": "${DownloadAudioLambdaArn}",
+      "ResultPath": "$.audio",
+      "Next": "StartTranscription",
+      "Retry": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 2,
+          "BackoffRate": 2
+        }
+      ]
+    },
+    "StartTranscription": {
+      "Type": "Task",
+      "Resource": "${StartTranscriptionLambdaArn}",
+      "ResultPath": "$.transcription",
+      "Next": "WaitForTranscription"
+    },
+    "WaitForTranscription": {
+      "Type": "Wait",
+      "Seconds": 30,
+      "Next": "CheckTranscription"
+    },
+    "CheckTranscription": {
+      "Type": "Task",
+      "Resource": "${CheckTranscriptionLambdaArn}",
+      "ResultPath": "$.transcriptionStatus",
+      "Next": "TranscriptionComplete?"
+    },
+    "TranscriptionComplete?": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.transcriptionStatus.status",
+          "StringEquals": "COMPLETED",
+          "Next": "GenerateInsights"
+        },
+        {
+          "Variable": "$.transcriptionStatus.status",
+          "StringEquals": "FAILED",
+          "Next": "TranscriptionFailed"
+        }
+      ],
+      "Default": "WaitForTranscription"
+    },
+    "TranscriptionFailed": {
+      "Type": "Fail",
+      "Cause": "Transcricao falhou"
+    },
+    "GenerateInsights": {
+      "Type": "Task",
+      "Resource": "${GenerateInsightsLambdaArn}",
+      "ResultPath": "$.insights",
+      "Next": "Finalize"
+    },
+    "Finalize": {
+      "Type": "Task",
+      "Resource": "${FinalizeLambdaArn}",
+      "ResultPath": "$.final",
+      "End": true
+    }
+  }
+}
