@@ -118,3 +118,4 @@ Arquivos em `backend/prompts/` com instrucoes por tipo:
 - Monetizacao por creditos/assinatura
 - Cache de transcricoes e reuso de insights
 - Timeline interativa no frontend com timestamps
+"# youtube-ai-transcriber" 
